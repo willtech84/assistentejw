@@ -88,6 +88,14 @@ self.addEventListener("activate", (event: ExtendableEvent) => {
 // clicar na notificação (ex: "/designacoes").
 // ---------------------------------------------------------------
 
+// A Edge Function manda a url SEM a base (ex: "designacoes?filtro=pendentes");
+// aqui prefixamos o caminho do escopo (GitHub Pages serve sob /assistentejw/).
+function urlDoPush(url?: string): string {
+  if (!url) return SCOPE_PATH;
+  if (/^https?:\/\//.test(url) || url.startsWith(SCOPE_PATH)) return url;
+  return SCOPE_PATH + url.replace(/^\//, "");
+}
+
 self.addEventListener("push", (event: PushEvent) => {
   let dados: { title?: string; body?: string; url?: string } = {};
   try {
@@ -101,7 +109,7 @@ self.addEventListener("push", (event: PushEvent) => {
     body: dados.body ?? "Você tem uma designação na próxima reunião.",
     icon: "/icon-192.png",
     badge: "/icon-192.png",
-    data: { url: dados.url ?? SCOPE_PATH },
+    data: { url: urlDoPush(dados.url) },
   };
 
   event.waitUntil(self.registration.showNotification(titulo, opcoes));

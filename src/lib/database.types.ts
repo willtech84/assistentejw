@@ -23,6 +23,9 @@ export type Configuracoes = {
   mensagem_padrao: string;
   mensagem_designacao_outras: string;
   mensagem_confirmacao_outras: string;
+  mensagem_s89: string;
+  mensagem_agrupada: string;
+  mensagem_lembrete_s89: string;
   criado_em: string;
   atualizado_em: string;
 }
@@ -82,6 +85,11 @@ export type Designacao = {
   confirmacao_status: string;
   confirmado_em: string | null;
   substituto_sugerido: string;
+  enviado_em: string | null;
+  token_s89: string;
+  s89_caminho: string;
+  pdf_aberto_em: string | null;
+  lembrete_leitura_em: string | null;
   criado_em: string;
   atualizado_em: string;
 }
@@ -112,6 +120,9 @@ export type HistoricoEnvio = {
   sucesso: boolean;
   erro: string;
   enviado_em: string;
+  designacao_id: string | null;
+  lote_id: string | null;
+  tipo_envio: "designacao" | "agrupado" | "lembrete" | "lembrete_s89";
 }
 
 export type PushSubscription = {
@@ -123,6 +134,24 @@ export type PushSubscription = {
   user_agent: string;
   criado_em: string;
   ultimo_uso: string;
+}
+
+export type LoteConfirmacao = {
+  id: string;
+  user_id: string;
+  token: string;
+  estudante_id: string | null;
+  mes: string; // YYYY-MM
+  designacao_ids: string[];
+  criado_em: string;
+}
+
+export type EventoDesignacao = {
+  id: string;
+  user_id: string;
+  designacao_id: string | null;
+  tipo: "pdf_aberto" | "lembrete_leitura" | "lembrete_semanal";
+  criado_em: string;
 }
 
 // Shape mínimo para satisfazer o generic do supabase-js (GenericSchema)
@@ -150,6 +179,8 @@ export type Database = {
       pdfs_recebidos: Tables<PdfRecebido>;
       historico_envios: Tables<HistoricoEnvio>;
       push_subscriptions: Tables<PushSubscription>;
+      lotes_confirmacao: Tables<LoteConfirmacao>;
+      eventos_designacao: Tables<EventoDesignacao>;
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;

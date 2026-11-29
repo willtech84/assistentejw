@@ -13,6 +13,8 @@ import Historico from "./pages/Historico";
 import Configuracoes from "./pages/Configuracoes";
 import Sobre from "./pages/Sobre";
 import Confirmar from "./pages/Confirmar";
+import ConfirmarLote from "./pages/ConfirmarLote";
+import AbrirS89 from "./pages/AbrirS89";
 
 function RotasProtegidas() {
   const { user, loading } = useAuth();
@@ -51,7 +53,9 @@ export default function App() {
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Routes>
         {/* Pública: o estudante acessa via link do WhatsApp, sem login */}
+        <Route path="confirmar/lote/:token" element={<ConfirmarLote />} />
         <Route path="confirmar/:token" element={<Confirmar />} />
+        <Route path="s89/:token" element={<AbrirS89 />} />
         <Route path="*" element={<RotasProtegidas />} />
       </Routes>
     </BrowserRouter>

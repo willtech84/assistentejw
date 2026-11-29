@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import type { Designacao, Configuracoes } from "../lib/database.types";
 import PageHeader from "../components/PageHeader";
 import {
   enviarDesignacaoEstudante,
-  enviarDesignacaoOutras as enviarOutras,
   lerModoS89,
   type ModoS89,
 } from "../services/envioDesignacao";
 import ModoS89Select from "../components/ModoS89";
 import { formatarDataBR, diaDaSemana } from "../lib/datas";
 import { ehParteDeEstudante } from "../services/s89";
+import { useFluxoEnvio } from "../hooks/useFluxoEnvio";
 import { gerarResumoSemanal, nomeArquivoResumo } from "../services/resumoSemanal";
 import {
   carregarEstudantesDoUsuario,
@@ -26,6 +27,9 @@ export default function Designacoes() {
   const [editando, setEditando] = useState<Partial<Designacao> | null>(null);
   const [modoS89, setModoS89] = useState<ModoS89>(lerModoS89());
   const [filtroData, setFiltroData] = useState("");
+  // ?filtro=nao-abertos | pendentes (vem das notificações push)
+  const [params, setParams] = useSearchParams();
+  const filtroEspecial = params.get("filtro") ?? "";
 
   async function carregar() {
     setCarregando(true);
@@ -81,23 +85,23 @@ export default function Designacoes() {
     carregar();
   }
 
+  const fluxo = useFluxoEnvio(config, carregar);
+
   async function enviar(d: Designacao) {
     if (!d.estudante) return;
+    // Modo "link" (padrão): editor de mensagem + S-89 rastreável.
+    // "Anexar PDF" / "Sem S-89" seguem o fluxo antigo (sem rastreio).
+    if (modoS89 === "link" || !ehParteDeEstudante(d.tipo)) {
+      await fluxo.abrirEnvio(d);
+      return;
+    }
     await enviarDesignacaoEstudante(d, config, modoS89);
     carregar();
   }
 
-  // Partes sem S-89 (Presidente, Oração, Dirigentes, Estudo Bíblico,
-  // discursos): 2 botões. Os dois marcam a designação como enviada
-  // ANTES de abrir o WhatsApp (ver services/envioDesignacao.ts).
-  async function enviarDesignacaoOutras(d: Designacao) {
-    await enviarOutras(d, config, "designacao");
-    carregar();
-  }
-
-  async function enviarConfirmacaoOutras(d: Designacao) {
-    await enviarOutras(d, config, "confirmacao");
-    carregar();
+  async function lembrete(d: Designacao) {
+    if (!d.estudante) return;
+    await fluxo.abrirLembrete(d);
   }
 
   async function excluir(d: Designacao) {
@@ -140,9 +144,15 @@ export default function Designacoes() {
     .sort()
     .map((data) => ({ data }));
 
-  const listaFiltrada = filtroData
-    ? lista.filter((d) => d.data_reuniao === filtroData)
-    : lista;
+  const listaFiltrada = lista
+    .filter((d) => !filtroData || d.data_reuniao === filtroData)
+    .filter((d) =>
+      filtroEspecial === "nao-abertos"
+        ? !!d.lembrete_leitura_em && !d.pdf_aberto_em
+        : filtroEspecial === "pendentes"
+          ? d.confirmacao_status === "pendente"
+          : true
+    );
 
   const porSemana = agrupar(listaFiltrada);
 
@@ -185,6 +195,14 @@ export default function Designacoes() {
           ))}
         </select>
       </div>
+      {filtroEspecial && (
+        <div className="flex items-center gap-2 border-b border-amber-100 bg-amber-50 px-4 py-2 text-xs text-amber-800 md:px-6">
+          Filtro: {filtroEspecial === "nao-abertos" ? "S-89 não abertos" : "confirmações pendentes"}
+          <button onClick={() => setParams({})} className="ml-auto text-indigo-600 hover:underline">
+            Limpar filtro
+          </button>
+        </div>
+      )}
 
       <div className="space-y-6 p-4 md:p-6">
         {carregando ? (
@@ -229,6 +247,16 @@ export default function Designacoes() {
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
+                      {d.pdf_aberto_em && (
+                        <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-700">
+                          📖 Aberto em {formatarDataHora(d.pdf_aberto_em)}
+                        </span>
+                      )}
+                      {!d.pdf_aberto_em && d.lembrete_leitura_em && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700">
+                          ⚠️ Não aberto (24h)
+                        </span>
+                      )}
                       {d.whatsapp_enviado && (
                         <span
                           className={`rounded-full px-2 py-0.5 text-xs ${
@@ -251,42 +279,24 @@ export default function Designacoes() {
                               : "⏳ Aguardando"}
                         </span>
                       )}
-                      {ehParteDeEstudante(d.tipo) ? (
-                        d.whatsapp_enviado ? (
-                          <button
-                            onClick={() => enviar(d)}
-                            className="rounded-lg border border-emerald-200 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
-                          >
-                            Reenviar
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => enviar(d)}
-                            className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-700"
-                          >
-                            Enviar WhatsApp
-                          </button>
-                        )
-                      ) : (
-                        <>
-                          <button
-                            onClick={() => enviarDesignacaoOutras(d)}
-                            className={
-                              d.whatsapp_enviado
-                                ? "rounded-lg border border-emerald-200 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
-                                : "rounded-lg bg-emerald-600 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-700"
-                            }
-                          >
-                            {d.whatsapp_enviado ? "Reenviar designação" : "Enviar designação"}
-                          </button>
-                          <button
-                            onClick={() => enviarConfirmacaoOutras(d)}
-                            className="rounded-lg border border-indigo-200 px-2 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50"
-                          >
-                            Pedir confirmação
-                          </button>
-                        </>
-                      )}
+                      <button
+                        onClick={() => enviar(d)}
+                        disabled={fluxo.ocupado}
+                        className={
+                          d.whatsapp_enviado
+                            ? "rounded-lg border border-emerald-200 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+                            : "rounded-lg bg-emerald-600 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                        }
+                      >
+                        {d.whatsapp_enviado ? "Reenviar" : "Enviar WhatsApp"}
+                      </button>
+                      <button
+                        onClick={() => lembrete(d)}
+                        disabled={fluxo.ocupado}
+                        className="rounded-lg border border-indigo-200 px-2 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+                      >
+                        Lembrete
+                      </button>
                       <button
                         onClick={() => setEditando(d)}
                         className="text-xs text-indigo-600 hover:underline"
@@ -307,6 +317,8 @@ export default function Designacoes() {
           ))
         )}
       </div>
+
+      {fluxo.editorNode}
 
       {editando && (
         <div className="fixed inset-0 z-20 flex items-end justify-center bg-black/30 sm:items-center sm:p-4">
@@ -465,4 +477,13 @@ function Campo({
       />
     </div>
   );
+}
+
+function formatarDataHora(iso: string): string {
+  const d = new Date(iso);
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mi = String(d.getMinutes()).padStart(2, "0");
+  return `${dd}/${mm} ${hh}:${mi}`;
 }

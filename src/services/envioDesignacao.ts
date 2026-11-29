@@ -48,7 +48,7 @@ export function salvarModoS89(modo: ModoS89) {
   }
 }
 
-async function buscarTelefone(d: Designacao): Promise<string | null> {
+export async function buscarTelefone(d: Designacao): Promise<string | null> {
   if (!d.estudante_id) {
     alert(
       `"${d.estudante}" não está vinculado a um estudante cadastrado. ` +
