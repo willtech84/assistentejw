@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import type { Designacao, Configuracoes } from "../lib/database.types";
@@ -12,6 +12,7 @@ import ModoS89Select from "../components/ModoS89";
 import { formatarDataBR, diaDaSemana } from "../lib/datas";
 import { ehParteDeEstudante } from "../services/s89";
 import { useFluxoEnvio } from "../hooks/useFluxoEnvio";
+import PreviewPdf from "../components/PreviewPdf";
 import { gerarResumoSemanal, nomeArquivoResumo } from "../services/resumoSemanal";
 import {
   carregarEstudantesDoUsuario,
@@ -30,6 +31,8 @@ export default function Designacoes() {
   // ?filtro=nao-abertos | pendentes (vem das notificações push)
   const [params, setParams] = useSearchParams();
   const filtroEspecial = params.get("filtro") ?? "";
+  const [previa, setPrevia] = useState<null | { bytes: Uint8Array; titulo: string; arquivo: string }>(null);
+  const iniciouSemana = useRef(false);
 
   async function carregar() {
     setCarregando(true);
@@ -56,6 +59,27 @@ export default function Designacoes() {
   useEffect(() => {
     carregar();
   }, []);
+
+  // Toda vez que a tela abre, mostra a semana atual (segunda a domingo).
+  // Sem reunião nesta semana, mostra a próxima; se não houver, a última.
+  // Vindo de uma notificação (?filtro=...), mostra todas as datas.
+  useEffect(() => {
+    if (iniciouSemana.current || carregando || lista.length === 0) return;
+    iniciouSemana.current = true;
+    if (filtroEspecial) return;
+    const iso = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const hoje = new Date();
+    const dia = (hoje.getDay() + 6) % 7; // segunda = 0
+    const ini = new Date(hoje);
+    ini.setDate(hoje.getDate() - dia);
+    const fim = new Date(ini);
+    fim.setDate(ini.getDate() + 6);
+    const datas = Array.from(new Set(lista.map((d) => d.data_reuniao))).sort();
+    const daSemana = datas.find((d) => d >= iso(ini) && d <= iso(fim));
+    const proxima = datas.find((d) => d >= iso(hoje));
+    setFiltroData(daSemana ?? proxima ?? datas[datas.length - 1] ?? "");
+  }, [carregando, lista, filtroEspecial]);
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
@@ -125,16 +149,14 @@ export default function Designacoes() {
     carregar();
   }
 
-  async function baixarResumoSemana(semana: string, itens: Designacao[]) {
+  async function verResumoSemana(semana: string, itens: Designacao[]) {
     try {
-      const pdfBytes = await gerarResumoSemanal(itens, semana || "sem nome");
-      const blob = new Blob([new Uint8Array(pdfBytes)], { type: "application/pdf" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = nomeArquivoResumo(semana || "semana");
-      link.click();
-      URL.revokeObjectURL(url);
+      const bytes = await gerarResumoSemanal(itens, semana || "sem nome");
+      setPrevia({
+        bytes,
+        titulo: `Resumo de confirmações — ${semana}`,
+        arquivo: nomeArquivoResumo(semana || "semana"),
+      });
     } catch (err) {
       alert(`Não foi possível gerar o resumo: ${(err as Error).message}`);
     }
@@ -220,10 +242,10 @@ export default function Designacoes() {
                   {formatarDataBR(itens[0].data_reuniao)} ({diaDaSemana(itens[0].data_reuniao)})
                 </h2>
                 <button
-                  onClick={() => baixarResumoSemana(formatarDataBR(data), itens)}
+                  onClick={() => verResumoSemana(formatarDataBR(data), itens)}
                   className="text-xs text-indigo-600 hover:underline"
                 >
-                  Baixar resumo de confirmações
+                  Resumo de confirmações (ver / baixar)
                 </button>
               </div>
               <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
@@ -319,6 +341,15 @@ export default function Designacoes() {
       </div>
 
       {fluxo.editorNode}
+
+      {previa && (
+        <PreviewPdf
+          bytes={previa.bytes}
+          titulo={previa.titulo}
+          nomeArquivo={previa.arquivo}
+          onFechar={() => setPrevia(null)}
+        />
+      )}
 
       {editando && (
         <div className="fixed inset-0 z-20 flex items-end justify-center bg-black/30 sm:items-center sm:p-4">

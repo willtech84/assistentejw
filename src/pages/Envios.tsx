@@ -39,6 +39,16 @@ export default function Envios() {
 
   const fluxo = useFluxoEnvio(config, carregar);
 
+  async function excluir(d: Designacao) {
+    if (!confirm(`Excluir a designação de "${d.estudante || d.tipo}" (${formatarDataBR(d.data_reuniao)})?`)) return;
+    const { error } = await supabase.from("designacoes").delete().eq("id", d.id);
+    if (error) {
+      alert(`Não foi possível excluir: ${error.message}`);
+      return;
+    }
+    setPendentes((xs) => xs.filter((x) => x.id !== d.id));
+  }
+
   async function enviarUm(d: Designacao) {
     const estudante = ehParteDeEstudante(d.tipo);
     // Modo "link" (padrão) e partes sem S-89: editor de mensagem novo.
@@ -83,12 +93,20 @@ export default function Envios() {
                     {formatarDataBR(d.data_reuniao)}
                   </p>
                 </div>
+                <div className="flex items-center gap-2">
+                <button
+                  onClick={() => excluir(d)}
+                  className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                >
+                  Excluir
+                </button>
                 <button
                   onClick={() => enviarUm(d)}
                   className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
                 >
                   {fluxo.ocupado ? "..." : "Enviar"}
                 </button>
+                </div>
               </div>
             ))}
           </div>

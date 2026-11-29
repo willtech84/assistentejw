@@ -264,8 +264,16 @@ export default function Pdfs() {
               accept=".xlsx,.xls,.csv"
               onChange={handleImportarExcel}
               disabled={importando}
-              className="text-sm"
+              className="hidden"
             />
+            <button
+              type="button"
+              onClick={() => inputExcel.current?.click()}
+              disabled={importando}
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              {importando ? "Importando..." : "Importar planilha"}
+            </button>
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-5">
@@ -281,8 +289,16 @@ export default function Pdfs() {
               accept="application/pdf"
               onChange={handleUploadPdf}
               disabled={extraindo}
-              className="text-sm"
+              className="hidden"
             />
+            <button
+              type="button"
+              onClick={() => inputPdf.current?.click()}
+              disabled={extraindo}
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              Importar PDF
+            </button>
             {extraindo && (
               <p className="mt-2 text-xs text-slate-400">Extraindo texto do PDF...</p>
             )}

@@ -22,6 +22,17 @@ function linhaDesignacao(d: Designacao): string {
   return partes.join(" — ");
 }
 
+// Salas na ordem em que aparecem no PDF. "Principal" é a Sala A.
+const SALAS: { chave: string; titulo: string }[] = [
+  { chave: "Principal", titulo: "Sala A (salão principal)" },
+  { chave: "B", titulo: "Sala B" },
+  { chave: "C", titulo: "Sala C" },
+];
+
+function chaveSala(d: Designacao): string {
+  return d.sala === "B" || d.sala === "C" ? d.sala : "Principal";
+}
+
 export async function gerarResumoSemanal(
   designacoes: Designacao[],
   semana: string // rótulo da data (dd/mm/aaaa) — o nome do parâmetro é histórico
@@ -55,17 +66,6 @@ export async function gerarResumoSemanal(
     });
   }
 
-  texto("Resumo semanal de designações", { tamanho: 16, negrito: true });
-  novaLinha(24);
-  texto(`Reunião de: ${semana}`, { tamanho: 11, cor: [0.4, 0.4, 0.4] });
-  novaLinha(28);
-
-  const confirmados = designacoes.filter((d) => d.confirmacao_status === "confirmado");
-  const recusados = designacoes.filter((d) => d.confirmacao_status === "recusado");
-  const pendentes = designacoes.filter(
-    (d) => d.confirmacao_status !== "confirmado" && d.confirmacao_status !== "recusado"
-  );
-
   function secao(titulo: string, itens: Designacao[], cor: [number, number, number]) {
     texto(`${titulo} (${itens.length})`, { tamanho: 13, negrito: true, cor });
     novaLinha(20);
@@ -87,9 +87,42 @@ export async function gerarResumoSemanal(
     novaLinha(10);
   }
 
-  secao("Confirmaram", confirmados, [0.05, 0.45, 0.25]);
-  secao("Não vão poder", recusados, [0.6, 0.1, 0.1]);
-  secao("Ainda sem resposta", pendentes, [0.5, 0.4, 0]);
+  texto("Resumo semanal de designações", { tamanho: 16, negrito: true });
+  novaLinha(24);
+  texto(`Reunião de: ${semana}`, { tamanho: 11, cor: [0.4, 0.4, 0.4] });
+  novaLinha(28);
+
+  const grupos = SALAS.map((s) => ({
+    ...s,
+    itens: designacoes.filter((d) => chaveSala(d) === s.chave),
+  })).filter((g) => g.itens.length > 0);
+
+  grupos.forEach((g, i) => {
+    // cada sala depois da primeira começa em página própria
+    if (i > 0) {
+      pagina = pdf.addPage([LARGURA, ALTURA]);
+      y = ALTURA - MARGEM;
+      texto(`Reunião de: ${semana}`, { tamanho: 10, cor: [0.4, 0.4, 0.4] });
+      novaLinha(26);
+    }
+    texto(g.titulo, { tamanho: 14, negrito: true, cor: [0.2, 0.2, 0.6] });
+    novaLinha(8);
+    pagina.drawLine({
+      start: { x: MARGEM, y },
+      end: { x: LARGURA - MARGEM, y },
+      thickness: 1,
+      color: rgb(0.75, 0.75, 0.85),
+    });
+    novaLinha(22);
+
+    secao("Confirmaram", g.itens.filter((d) => d.confirmacao_status === "confirmado"), [0.05, 0.45, 0.25]);
+    secao("Não vão poder", g.itens.filter((d) => d.confirmacao_status === "recusado"), [0.6, 0.1, 0.1]);
+    secao(
+      "Ainda sem resposta",
+      g.itens.filter((d) => d.confirmacao_status !== "confirmado" && d.confirmacao_status !== "recusado"),
+      [0.5, 0.4, 0]
+    );
+  });
 
   return pdf.save();
 }
