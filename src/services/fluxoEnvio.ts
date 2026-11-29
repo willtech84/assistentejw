@@ -77,14 +77,18 @@ export async function montarAgrupado(
   estudanteId: string | null,
   mes: string // YYYY-MM
 ) {
+  // Primeiro dia do mês seguinte (evita datas inválidas como 2026-11-31)
+  const [ano, m] = mes.split("-").map(Number);
+  const proximo = m === 12 ? `${ano + 1}-01-01` : `${ano}-${String(m + 1).padStart(2, "0")}-01`;
   let q = supabase
     .from("designacoes")
     .select("*")
     .gte("data_reuniao", `${mes}-01`)
-    .lte("data_reuniao", `${mes}-31`)
+    .lt("data_reuniao", proximo)
     .order("data_reuniao", { ascending: true });
   q = estudanteId ? q.eq("estudante_id", estudanteId) : q.eq("estudante", nome);
-  const { data } = await q;
+  const { data, error: erroBusca } = await q;
+  if (erroBusca) throw new Error(`Falha ao buscar as designações do mês: ${erroBusca.message}`);
 
   const itens = ((data ?? []) as Designacao[]).filter((d) => !temS89(d));
   if (itens.length === 0) return null;

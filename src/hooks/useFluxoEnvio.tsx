@@ -47,7 +47,10 @@ export function useFluxoEnvio(cfg: Configuracoes | null, aoTerminar: () => void)
         });
       } else {
         const g = await montarAgrupado(cfg, d.estudante, d.estudante_id, d.data_reuniao.slice(0, 7));
-        if (!g) return;
+        if (!g) {
+          alert(`Não há designações sem S-89 de ${d.estudante} neste mês para agrupar.`);
+          return;
+        }
         setEditor({
           titulo: `${lembrete ? "Lembrete" : "Designações do mês"} — ${d.estudante}`,
           telefone,
