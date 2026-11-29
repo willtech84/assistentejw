@@ -20,18 +20,11 @@
 //                                aqui sem precisar configurar de novo)
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import webpush from "npm:web-push@3";
+import { pushDono } from "../_shared/push.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
-
-const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY");
-const VAPID_PRIVATE_KEY = Deno.env.get("VAPID_PRIVATE_KEY");
-const VAPID_SUBJECT = Deno.env.get("VAPID_SUBJECT") ?? "mailto:contato@example.com";
-if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
-  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
-}
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -46,39 +39,29 @@ function json(body: unknown, status = 200) {
   });
 }
 
-async function avisarDono(
-  userId: string,
-  titulo: string,
-  corpo: string
-): Promise<void> {
-  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return; // secrets não configurados — não quebra a confirmação por isso
-  const { data: subs } = await supabase
-    .from("push_subscriptions")
-    .select("id, endpoint, p256dh, auth")
-    .eq("user_id", userId);
-
-  for (const sub of subs ?? []) {
-    try {
-      await webpush.sendNotification(
-        { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-        JSON.stringify({ title: titulo, body: corpo, url: "/designacoes" })
-      );
-    } catch (err) {
-      const status = (err as { statusCode?: number }).statusCode;
-      if (status === 404 || status === 410) {
-        await supabase.from("push_subscriptions").delete().eq("id", sub.id);
-      }
-      // outros erros de push não devem derrubar a resposta da confirmação
-    }
-  }
-}
-
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS_HEADERS });
 
   const url = new URL(req.url);
 
   if (req.method === "GET") {
+    // Link agrupado: /confirmar/lote/<token> -> várias designações da pessoa
+    const lote = url.searchParams.get("lote");
+    if (lote) {
+      const { data: l } = await supabase
+        .from("lotes_confirmacao")
+        .select("designacao_ids")
+        .eq("token", lote)
+        .maybeSingle();
+      if (!l) return json({ error: "não encontrado" }, 404);
+      const { data: itens } = await supabase
+        .from("designacoes")
+        .select("estudante, tipo, data_reuniao, confirmacao_status, token_confirmacao")
+        .in("id", l.designacao_ids)
+        .order("data_reuniao");
+      return json({ estudante: itens?.[0]?.estudante ?? "", itens: itens ?? [] });
+    }
+
     const token = url.searchParams.get("token") ?? "";
     if (!token) return json({ error: "token ausente" }, 400);
 
@@ -131,7 +114,7 @@ Deno.serve(async (req: Request) => {
     // Espera o push terminar (é rápido) pra garantir que ele realmente
     // sai antes da função encerrar — mas erro no push nunca derruba a
     // resposta da confirmação pro estudante.
-    await avisarDono(data.user_id, titulo, corpoMsg).catch(() => {});
+    await pushDono(supabase, data.user_id, titulo, corpoMsg).catch(() => {});
 
     return json({ ok: true });
   }

@@ -1,8 +1,8 @@
 import { salvarModoS89, type ModoS89 } from "../services/envioDesignacao";
 
 const DESCRICAO: Record<ModoS89, string> = {
-  link: "abre direto no contato; o S-89 vai como link na mensagem",
-  anexo: "abre a lista de apps; escolha o contato (a mensagem pode não ir)",
+  link: "abre direto no contato; o S-89 vai como link rastreável (avisa quando abrirem)",
+  anexo: "abre a lista de apps; escolha o contato (a mensagem pode não ir) — sem rastreio de abertura",
   nenhum: "abre direto no contato, só a mensagem",
 };
 

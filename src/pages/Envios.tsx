@@ -4,13 +4,13 @@ import type { Designacao, Configuracoes } from "../lib/database.types";
 import PageHeader from "../components/PageHeader";
 import {
   enviarDesignacaoEstudante,
-  enviarDesignacaoOutras as enviarOutras,
   lerModoS89,
   type ModoS89,
 } from "../services/envioDesignacao";
 import ModoS89Select from "../components/ModoS89";
 import { formatarDataBR } from "../lib/datas";
 import { ehParteDeEstudante } from "../services/s89";
+import { useFluxoEnvio } from "../hooks/useFluxoEnvio";
 
 export default function Envios() {
   const [pendentes, setPendentes] = useState<Designacao[]>([]);
@@ -37,12 +37,17 @@ export default function Envios() {
     carregar();
   }, []);
 
+  const fluxo = useFluxoEnvio(config, carregar);
+
   async function enviarUm(d: Designacao) {
-    if (ehParteDeEstudante(d.tipo)) {
-      await enviarDesignacaoEstudante(d, config, modoS89);
-    } else {
-      await enviarOutras(d, config, "designacao");
+    const estudante = ehParteDeEstudante(d.tipo);
+    // Modo "link" (padrão) e partes sem S-89: editor de mensagem novo.
+    // "Anexar PDF" / "Sem S-89" seguem o fluxo antigo (sem rastreio).
+    if (modoS89 === "link" || !estudante) {
+      await fluxo.abrirEnvio(d);
+      return;
     }
+    await enviarDesignacaoEstudante(d, config, modoS89);
     carregar();
   }
 
@@ -82,13 +87,14 @@ export default function Envios() {
                   onClick={() => enviarUm(d)}
                   className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
                 >
-                  Enviar
+                  {fluxo.ocupado ? "..." : "Enviar"}
                 </button>
               </div>
             ))}
           </div>
         )}
       </div>
+      {fluxo.editorNode}
     </div>
   );
 }

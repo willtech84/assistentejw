@@ -23,6 +23,12 @@ const PADRAO: Partial<ConfiguracoesType> = {
     "Olá! Você foi designado(a) para: {tipo}, no dia {data}.",
   mensagem_confirmacao_outras:
     "Olá! Lembrete da sua designação ({tipo}) no dia {data}. Por favor confirme sua participação.",
+  mensagem_s89:
+    "Olá, {nome}, esta é sua designação {designacao} para {data}, contate seu ajudante para treinar sua parte.\n\nS-89: {link_s89}\nConfirme se fará a parte: {link_confirmacao}",
+  mensagem_agrupada:
+    "Olá, {nome}, essas são suas designações:\n{designacoes}\n\nConfirme aqui: {link_confirmacao}",
+  mensagem_lembrete_s89:
+    "Olá, {nome}, lembrete: sua parte {designacao} é no dia {data}.\nS-89: {link_s89}\nConfirme ou recuse: {link_confirmacao}",
 };
 
 export default function Configuracoes() {
@@ -109,39 +115,46 @@ export default function Configuracoes() {
 
         <div>
           <label className="mb-1 block text-sm font-medium text-slate-700">
-            Mensagem de designação (partes sem S-89)
+            Mensagem com S-89 (partes de estudante)
           </label>
           <textarea
-            value={config.mensagem_designacao_outras ?? ""}
-            onChange={(e) =>
-              setConfig({ ...config, mensagem_designacao_outras: e.target.value })
-            }
-            rows={3}
+            value={config.mensagem_s89 ?? ""}
+            onChange={(e) => setConfig({ ...config, mensagem_s89: e.target.value })}
+            rows={6}
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
           />
-          <p className="mt-1 text-xs text-slate-400">
-            Pra Presidente, Oração, Dirigentes, Estudo Bíblico e discursos —
-            o primeiro aviso da designação. Use {"{tipo}"}, {"{data}"} e {"{nome}"}.
-          </p>
+          <p className="mt-1 text-xs text-slate-400">Primeiro envio da designação, com o link do S-89 rastreável.</p>
         </div>
 
         <div>
           <label className="mb-1 block text-sm font-medium text-slate-700">
-            Mensagem de confirmação (partes sem S-89)
+            Mensagem agrupada (partes sem S-89)
           </label>
           <textarea
-            value={config.mensagem_confirmacao_outras ?? ""}
-            onChange={(e) =>
-              setConfig({ ...config, mensagem_confirmacao_outras: e.target.value })
-            }
-            rows={3}
+            value={config.mensagem_agrupada ?? ""}
+            onChange={(e) => setConfig({ ...config, mensagem_agrupada: e.target.value })}
+            rows={6}
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
           />
-          <p className="mt-1 text-xs text-slate-400">
-            Lembrete separado, enviado depois, pra confirmar presença no
-            dia da parte. Use {"{tipo}"}, {"{data}"} e {"{nome}"}.
-          </p>
+          <p className="mt-1 text-xs text-slate-400">Uma mensagem só com todas as partes da pessoa no mês e um único link de confirmação.</p>
         </div>
+
+        <div>
+          <label className="mb-1 block text-sm font-medium text-slate-700">
+            Mensagem de lembrete (parte com S-89)
+          </label>
+          <textarea
+            value={config.mensagem_lembrete_s89 ?? ""}
+            onChange={(e) => setConfig({ ...config, mensagem_lembrete_s89: e.target.value })}
+            rows={6}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+          />
+          <p className="mt-1 text-xs text-slate-400">Enviada pelo botão "Lembrete" na tela Designações.</p>
+        </div>
+
+        <p className="rounded-lg bg-slate-50 p-2 text-xs text-slate-500">
+          Variáveis: {"{nome}"} {"{designacao}"} {"{data}"} {"{designacoes}"} {"{link_s89}"} {"{link_confirmacao}"}
+        </p>
 
         <Toggle
           label="Confirmar antes de marcar como enviado"
