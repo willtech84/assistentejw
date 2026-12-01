@@ -14,6 +14,14 @@ export const linkS89 = (t: string) => `${APP()}s89/${t}`;
 /** Usa a mesma regra do resto do app (services/s89.ts). */
 export const temS89 = (d: Pick<Designacao, "tipo">) => ehParteDeEstudante(d.tipo);
 
+/** Nome da parte; no Estudo Bíblico inclui o leitor (guardado em `ajudante`). */
+export function nomeDesignacao(d: Designacao) {
+  const base = d.numero_parte ? `${d.numero_parte}. ${d.tipo}` : d.tipo;
+  return ehEstudoBiblico(d) ? `${base} (leitor: ${d.ajudante})` : base;
+}
+const ehEstudoBiblico = (d: Pick<Designacao, "tipo" | "ajudante">) =>
+  /estudo b[ií]blico/i.test(d.tipo) && !!d.ajudante?.trim();
+
 export function preencher(tpl: string, vars: Record<string, string>) {
   return tpl
     .replace(/\{nome_da_designa[çc][ãa]o\}/g, "{designacao}")
@@ -51,7 +59,7 @@ export function textoIndividual(
 ) {
   const vars = {
     nome: d.estudante,
-    designacao: d.numero_parte ? `${d.numero_parte}. ${d.tipo}` : d.tipo,
+    designacao: nomeDesignacao(d),
     data: formatarDataBR(d.data_reuniao),
     link_s89: linkS89(d.token_s89),
     link_confirmacao: linkConfirmacaoDesignacao(d.token_confirmacao),
@@ -67,8 +75,20 @@ const PADRAO_S89 =
   "Olá, {nome}, esta é sua designação {designacao} para {data}, contate seu ajudante para treinar sua parte.\n\nS-89: {link_s89}\nConfirme se fará a parte: {link_confirmacao}";
 const PADRAO_LEMBRETE =
   "Olá, {nome}, lembrete: sua parte {designacao} é no dia {data}.\nS-89: {link_s89}\nConfirme ou recuse: {link_confirmacao}";
+const PADRAO_LEMBRETE_SEM_S89 =
+  "Olá, {nome}, lembrete: sua parte {designacao} é no dia {data}.\nConfirme ou recuse: {link_confirmacao}";
 const PADRAO_AGRUPADA =
   "Olá, {nome}, essas são suas designações:\n{designacoes}\n\nConfirme aqui: {link_confirmacao}";
+
+/** Lembrete de UMA designação sem S-89: só a parte/data selecionada, link individual. */
+export function textoLembreteSemS89(cfg: Configuracoes | null, d: Designacao) {
+  return preencher(cfg?.mensagem_lembrete_sem_s89 || PADRAO_LEMBRETE_SEM_S89, {
+    nome: d.estudante,
+    designacao: nomeDesignacao(d),
+    data: formatarDataBR(d.data_reuniao),
+    link_confirmacao: linkConfirmacaoDesignacao(d.token_confirmacao),
+  });
+}
 
 /** Todas as designações SEM S-89 da pessoa no mês -> 1 mensagem + 1 link. */
 export async function montarAgrupado(
@@ -106,7 +126,7 @@ export async function montarAgrupado(
   if (error) throw error;
 
   const lista = itens
-    .map((d) => `• ${d.tipo} — ${formatarDataBR(d.data_reuniao)}`)
+    .map((d) => `• ${d.tipo}${ehEstudoBiblico(d) ? ` (leitor: ${d.ajudante})` : ""} — ${formatarDataBR(d.data_reuniao)}`)
     .join("\n");
   const texto = preencher(cfg?.mensagem_agrupada ?? PADRAO_AGRUPADA, {
     nome,

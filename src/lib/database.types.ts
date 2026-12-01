@@ -26,6 +26,7 @@ export type Configuracoes = {
   mensagem_s89: string;
   mensagem_agrupada: string;
   mensagem_lembrete_s89: string;
+  mensagem_lembrete_sem_s89: string;
   criado_em: string;
   atualizado_em: string;
 }

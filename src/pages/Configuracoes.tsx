@@ -29,6 +29,8 @@ const PADRAO: Partial<ConfiguracoesType> = {
     "Olá, {nome}, essas são suas designações:\n{designacoes}\n\nConfirme aqui: {link_confirmacao}",
   mensagem_lembrete_s89:
     "Olá, {nome}, lembrete: sua parte {designacao} é no dia {data}.\nS-89: {link_s89}\nConfirme ou recuse: {link_confirmacao}",
+  mensagem_lembrete_sem_s89:
+    "Olá, {nome}, lembrete: sua parte {designacao} é no dia {data}.\nConfirme ou recuse: {link_confirmacao}",
 };
 
 export default function Configuracoes() {
@@ -150,6 +152,19 @@ export default function Configuracoes() {
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
           />
           <p className="mt-1 text-xs text-slate-400">Enviada pelo botão "Lembrete" na tela Designações.</p>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-sm font-medium text-slate-700">
+            Mensagem de lembrete (parte sem S-89)
+          </label>
+          <textarea
+            value={config.mensagem_lembrete_sem_s89 ?? ""}
+            onChange={(e) => setConfig({ ...config, mensagem_lembrete_sem_s89: e.target.value })}
+            rows={5}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+          />
+          <p className="mt-1 text-xs text-slate-400">Enviada pelo botão "Lembrete" — somente a designação da data selecionada. No Estudo Bíblico, o leitor aparece junto em {"{designacao}"}.</p>
         </div>
 
         <p className="rounded-lg bg-slate-50 p-2 text-xs text-slate-500">

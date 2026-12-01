@@ -8,6 +8,7 @@ import {
   registrarEnvioFluxo,
   temS89,
   textoIndividual,
+  textoLembreteSemS89,
 } from "../services/fluxoEnvio";
 
 type Editor = {
@@ -43,6 +44,20 @@ export function useFluxoEnvio(cfg: Configuracoes | null, aoTerminar: () => void)
               telefone,
               texto: t,
               tipo: lembrete ? "lembrete_s89" : "designacao",
+            }),
+        });
+      } else if (lembrete) {
+        // lembrete: somente a designação do dia selecionado (não o mês todo)
+        setEditor({
+          titulo: `Lembrete — ${d.estudante}`,
+          telefone,
+          texto: textoLembreteSemS89(cfg, d),
+          enviar: (t) =>
+            registrarEnvioFluxo({
+              designacoes: [d],
+              telefone,
+              texto: t,
+              tipo: "lembrete",
             }),
         });
       } else {
